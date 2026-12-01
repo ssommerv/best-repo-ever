@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const APP_VERSION = '20 (Nov 19, 2026)';
+  const APP_VERSION = '21 (Dec 1, 2026)';
 
   // ---------- Helpers ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -678,13 +678,25 @@
   GAMES.compare = {
     name: 'Bar Model Boutique', emoji: '📊', color: 'blue',
     skill: 'Compare two sets with bar models',
-    maxLevel: 3, chip: 'New: Chapter 4',
+    maxLevel: 3, chip: 'Chapter 4',
     levels: {
       1: { label: 'Learn: bar models step by step', short: 'Learn it' },
       2: { label: 'Choose + or −, match the bar model', short: 'On your own' },
       3: { label: 'Like the test: solve and check', short: 'Test style' },
     },
     make: (level) => compareQuestion(level),
+  };
+  GAMES.muldiv = {
+    name: 'Party Pack Shop', emoji: '🎉', color: 'orange',
+    skill: 'Multiply & divide with equal groups',
+    focusText: 'Chapter 5 test practice: multiply & divide',
+    maxLevel: 3, chip: 'Test: Chapter 5',
+    levels: {
+      1: { label: 'Learn: multiply & divide step by step', short: 'Learn it' },
+      2: { label: 'On your own: pictures, arrays & missing numbers', short: 'On your own' },
+      3: { label: 'Like the test: stories & mixed questions', short: 'Test style' },
+    },
+    make: (level) => muldivQuestion(level),
   };
   GAMES.sell = {
     name: 'Open for Business', emoji: '🛎️', color: 'yellow', hidden: true,
@@ -699,10 +711,12 @@
   };
   // Stores she has finished with. Their code stays, so they can come back: remove the id here.
   for (const id of ['register', 'tagmaker']) GAMES[id].archived = true;
+  // Test practice gets a big card at the top of the mall (null for none).
+  const FOCUS = 'muldiv';
   // What she's learning now comes first in the mall.
   const CURRENT = ['compare', 'patterns', 'subtract', 'receipt'];
-  const GAME_IDS = [...CURRENT, ...Object.keys(GAMES).filter((id) => !CURRENT.includes(id) && !GAMES[id].featured && !GAMES[id].hidden && !GAMES[id].archived)];
-  const ALL_IDS = ['spelling', ...GAME_IDS, 'sell'];
+  const GAME_IDS = [...CURRENT, ...Object.keys(GAMES).filter((id) => !CURRENT.includes(id) && id !== FOCUS && !GAMES[id].featured && !GAMES[id].hidden && !GAMES[id].archived)];
+  const ALL_IDS = ['spelling', ...(FOCUS ? [FOCUS] : []), ...GAME_IDS, 'sell'];
   const maxLevel = (id) => GAMES[id].maxLevel || 3;
   const levelInfo = (id, lv) => (GAMES[id].levels || LEVELS)[lv];
 
@@ -1001,9 +1015,21 @@
           <span class="store-level" aria-label="Level ${spLv}">${stars(spLv, 2)} <small>${sp.levels[spLv].short}</small></span>
         </span>
       </button>`;
+    const fg = FOCUS && GAMES[FOCUS], fLv = FOCUS && levelOf(FOCUS);
+    const focus = fg ? `<button class="store featured focus c-${fg.color}" data-game="${FOCUS}">
+        <span class="store-awning"></span>
+        <span class="store-emoji">${fg.emoji}</span>
+        <span class="featured-text">
+          <span class="store-name">${fg.name}</span>
+          <span class="store-skill">${fg.focusText}</span>
+          <span class="store-level" aria-label="Level ${fLv}">${stars(fLv, maxLevel(FOCUS))} <small>${levelInfo(FOCUS, fLv).short}</small></span>
+        </span>
+        <span class="new-chip">${fg.chip}</span>
+      </button>` : '';
     setScreen(`
       <section class="mall">
         <div class="guide">${avatar('lg')}<p class="bubble">Hi${S.name ? ' ' + escapeHTML(S.name) : ''}! Pick a store to play. 👋</p></div>
+        ${focus}
         ${featured}
         <div class="store-grid">${cards}</div>
         <div class="mall-extras">
@@ -2523,6 +2549,449 @@
     };
   }
 
+  // ---------- Party Pack Shop: Chapter 5, multiplication and division ----------
+  // The book's way. Multiply: equal groups → add the equal groups → "3 groups of 5" → 3 × 5 = 15,
+  // and arrays read by rows and by columns (3 × 5 = 5 × 3). Multiplying by 1 and by 0.
+  // Divide: share equally (how many in each group?), make groups (how many groups?) and
+  // repeated subtraction (12 − 4 − 4 − 4 = 0, so 12 ÷ 4 = 3). Then stories: multiply or divide?
+  const MD_THINGS = [
+    { e: '🧁', one: 'cupcake', many: 'cupcakes', box: ['box', 'boxes'] },
+    { e: '🍪', one: 'cookie', many: 'cookies', box: ['plate', 'plates'] },
+    { e: '🍭', one: 'lollipop', many: 'lollipops', box: ['party bag', 'party bags'] },
+    { e: '🎀', one: 'hair bow', many: 'hair bows', box: ['pack', 'packs'] },
+    { e: '🍩', one: 'donut', many: 'donuts', box: ['box', 'boxes'] },
+    { e: '🍓', one: 'strawberry', many: 'strawberries', box: ['basket', 'baskets'] },
+    { e: '🍎', one: 'apple', many: 'apples', box: ['bag', 'bags'] },
+    { e: '🍬', one: 'candy', many: 'candies', box: ['jar', 'jars'] },
+    { e: '🌷', one: 'tulip', many: 'tulips', box: ['vase', 'vases'] },
+    { e: '🐚', one: 'shell', many: 'shells', box: ['bucket', 'buckets'] },
+    { e: '⭐', one: 'sticker', many: 'stickers', box: ['sheet', 'sheets'] },
+    { e: '💎', one: 'gem', many: 'gems', box: ['pouch', 'pouches'] },
+    { e: '🎈', one: 'balloon', many: 'balloons', box: ['bunch', 'bunches'] },
+    { e: '🖍️', one: 'crayon', many: 'crayons', box: ['box', 'boxes'] },
+  ];
+  const MD_ARRAY = [
+    { e: '🧁', many: 'cupcakes', where: 'on a tray' }, { e: '🥚', many: 'eggs', where: 'in a carton' },
+    { e: '🪑', many: 'chairs', where: 'for the party' }, { e: '🍩', many: 'donuts', where: 'on a tray' },
+    { e: '💎', many: 'gems', where: 'in the display case' }, { e: '🪴', many: 'flowerpots', where: 'on the shelves' },
+    { e: '🍪', many: 'cookies', where: 'on a baking sheet' }, { e: '💖', many: 'hearts', where: 'on a card' },
+    { e: '⚽', many: 'balls', where: 'in the sports store' }, { e: '💅', many: 'nail polish bottles', where: 'on a shelf' },
+    { e: '🧸', many: 'teddy bears', where: 'on the shelves' }, { e: '🥛', many: 'glasses', where: 'on the table' },
+  ];
+  const MD_GROWNUPS = ['Mrs. Carter', 'Mr. Lee', 'Ms. Patel', 'Mrs. Walsh', 'Mr. Kent', 'Ms. Rivera'];
+  const MD_PLURAL = ['zeros', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'sevens', 'eights', 'nines'];
+  const mdSum = (x, times) => Array(times).fill(x).join(' + ');
+  const mdChain = (tot, x, times) => [tot, ...Array(times).fill(x)].join(' − ');
+  // A chain of boxes like "□ + □ + □", wrapping only before a sign, never between a sign and its box.
+  const mdJoin = (parts, op) => parts.map((p, i) => (i ? `<span class="nw">${op} ${p}</span>` : p)).join(' ');
+  const mdBoxes = (prefix, n) => Array.from({ length: n }, (_, i) => bx(`${prefix}${i}`));
+  const mdStoryHTML = (text, q) => `<div class="cmp-story"><p>${text}</p>${q ? `<p><b>${q}</b></p>` : ''}</div>`;
+
+  // Equal groups, each circled like the book. opts.counts: how many are in each group so far
+  // (sharing); opts.crossed: groups already taken away (repeated subtraction); opts.plain: not circled.
+  function mdGroups(n, k, e, opts = {}) {
+    const cols = k <= 2 ? Math.max(k, 1) : k === 4 ? 2 : 3, have = opts.counts != null ? opts.counts : k;
+    const ovals = Array.from({ length: n }, (_, i) => {
+      const gone = i < (opts.crossed || 0);
+      return `<span class="grp ${gone ? 'gone' : opts.plain ? 'plain' : ''}" style="--cols:${cols}">${Array(have).fill(`<span>${e}</span>`).join('')}</span>`;
+    }).join('');
+    return `<div class="grps">${ovals}</div>`;
+  }
+  // An array: r rows and c columns. hl outlines each 'row' or each 'col'.
+  function mdArray(r, c, e, hl) {
+    const line = (len, on) => `<span class="arr-line ${on ? 'hl' : ''}">${Array(len).fill(`<span>${e}</span>`).join('')}</span>`;
+    return hl === 'col' ? `<div class="arr cols">${Array(c).fill(line(r, true)).join('')}</div>`
+      : `<div class="arr rows">${Array(r).fill(line(c, hl === 'row')).join('')}</div>`;
+  }
+  // Sharing: the pile still to share, and the groups filling up one round at a time.
+  function mdShareBoard(t, g, e, dealt, button) {
+    const left = t.tot - dealt * g;
+    const pile = left ? `<div class="md-pile">${Array(left).fill(`<span>${t.e}</span>`).join('')}</div>` : '<div class="md-pile done">All shared! ✔</div>';
+    const btn = button && left ? `<button class="btn primary deal-btn">🤲 Share: 1 in each ${t.box[0]}</button>` : '';
+    return `${pile}${btn}${mdGroups(g, e, t.e, { counts: dealt })}`;
+  }
+
+  // ----- Stories (Lesson 3): a × b = c, or c ÷ b = a -----
+  const MD_MUL = [
+    (a, b, N) => ({ e: '⭐', text: `${N} buys ${a} packs of stickers. Each pack has ${b} stickers.`, q: `How many stickers does ${N} buy in all?`, ans: (x) => `${N} buys ${x} stickers.` }),
+    (a, b, N, T) => ({ e: '🥕', text: `There are ${a} children. ${T} gives each child ${b} carrot magnets.`, q: `How many magnets does ${T} give out?`, ans: (x) => `${T} gives out ${x} magnets.` }),
+    (a, b, N) => ({ e: '🥜', text: `${N} has ${a} jars. ${N} puts ${b} almonds into each jar.`, q: `How many almonds does ${N} have?`, ans: (x) => `${N} has ${x} almonds.` }),
+    (a, b) => ({ e: '🧁', text: `The bakery fills ${a} boxes. There are ${b} cupcakes in each box.`, q: 'How many cupcakes are there altogether?', ans: (x) => `There are ${x} cupcakes altogether.` }),
+    (a, b) => ({ e: '💅', arr: true, text: `A shelf has ${a} rows of nail polish. Each row has ${b} bottles.`, q: 'How many bottles are on the shelf?', ans: (x) => `There are ${x} bottles on the shelf.` }),
+    (a, b, N) => ({ e: '🪙', text: `${N} saves $${b} a day for ${a} days.`, q: `How much money does ${N} save?`, ans: (x) => `${N} saves $${x}.` }),
+    (a, b, N) => ({ e: '🎁', text: `${N} opens a big present. Inside are ${a} medium boxes. Each medium box has ${b} small boxes.`, q: 'How many small boxes are there in all?', ans: (x) => `There are ${x} small boxes in all.` }),
+    (a, b) => ({ e: '🎀', text: `${capFirst(words(a))} friends each buy ${b} hair clips at the mall.`, q: 'How many hair clips do they buy altogether?', ans: (x) => `They buy ${x} hair clips altogether.` }),
+    (a, b, N, T) => ({ e: '📕', text: `${T} gives ${b} books to each of ${a} students.`, q: `How many books does ${T} give away altogether?`, ans: (x) => `${T} gives away ${x} books.` }),
+    (a, b) => ({ e: '🔵', text: `There are ${a} cups. Each cup has ${b} marbles.`, q: 'How many marbles are in the cups in all?', ans: (x) => `There are ${x} marbles in all.` }),
+    (a, b, N) => ({ e: '🌭', text: `${N} buys ${a} bags of hot dog buns for a barbecue. Each bag has ${b} buns.`, q: `How many buns does ${N} have in all?`, ans: (x) => `${N} has ${x} buns in all.` }),
+    (a, b) => ({ e: '🪑', arr: true, text: `There are ${a} rows of chairs at the fashion show. Each row has ${b} chairs.`, q: 'How many chairs are there?', ans: (x) => `There are ${x} chairs.` }),
+  ];
+  // Sharing: c things shared equally into b groups. How many in each group?
+  const MD_SHARE = [
+    (c, b, N, T) => ({ e: '🖍️', text: `${T} has ${c} markers. ${T} divides them equally among ${b} children.`, q: 'How many markers does each child get?', ans: (x) => `Each child gets ${x} markers.` }),
+    (c, b) => ({ e: '🎈', text: `A clown has ${c} balloons. The clown gives an equal number to ${b} children.`, q: 'How many balloons does each child get?', ans: (x) => `Each child gets ${x} balloons.` }),
+    (c, b, N) => ({ e: '🪴', arr: true, text: `${N} puts ${c} flowerpots in ${b} rows. Each row has the same number of flowerpots.`, q: 'How many flowerpots are in each row?', ans: (x) => `There are ${x} flowerpots in each row.` }),
+    (c, b) => ({ e: '🍪', text: `The cookie shop packs ${c} cookies equally into ${b} boxes.`, q: 'How many cookies are in each box?', ans: (x) => `There are ${x} cookies in each box.` }),
+    (c, b, N) => ({ e: '⭐', text: `${N} has ${c} stickers. ${N} gives them equally to ${b} friends.`, q: 'How many stickers does each friend get?', ans: (x) => `Each friend gets ${x} stickers.` }),
+    (c, b) => ({ e: '🥚', text: `The farm stand divides ${c} eggs equally into ${b} baskets.`, q: 'How many eggs are in each basket?', ans: (x) => `There are ${x} eggs in each basket.` }),
+    (c, b, N) => ({ e: '🦴', text: `${N} takes ${c} dog biscuits from a tin. ${N} gives an equal number of biscuits to each of ${b} dogs.`, q: 'How many biscuits does each dog get?', ans: (x) => `Each dog gets ${x} biscuits.` }),
+    (c, b) => ({ e: '💎', text: `The jewelry store puts ${c} gems equally into ${b} display cases.`, q: 'How many gems are in each case?', ans: (x) => `There are ${x} gems in each case.` }),
+  ];
+  // Grouping: c things put into groups of b. How many groups?
+  const MD_GROUP = [
+    (c, b, N, T) => ({ e: '🥧', text: `${T} bakes ${c} pies. ${T} puts ${b} pies in each box.`, q: 'How many boxes are needed?', ans: (x) => `${T} needs ${x} boxes.` }),
+    (c, b) => ({ e: '🐚', text: `Some children collect ${c} shells. Each child gets ${b} shells.`, q: 'How many children are there altogether?', ans: (x) => `There are ${x} children altogether.` }),
+    (c, b, N) => ({ e: '🪙', text: `${N} saves $${b} a day.`, q: `How many days will it take ${N} to save $${c}?`, ans: (x) => `It will take ${x} days.` }),
+    (c, b, N) => ({ e: '🍎', text: `${N} sells bags of apples at the school fair. ${N} has ${c} apples and puts ${b} apples in each bag.`, q: 'How many bags can be filled?', ans: (x) => `${N} can fill ${x} bags.` }),
+    (c, b, N, T) => ({ e: '⭐', text: `${T} has ${c} stickers. ${T} gives ${N} ${b} stickers each time ${N} finishes reading a book.`, q: `How many books must ${N} read to get all ${c} stickers?`, ans: (x) => `${N} must read ${x} books.` }),
+    (c, b, N) => ({ e: '📿', text: `${N} has ${c} beads. Each bracelet needs ${b} beads.`, q: 'How many bracelets can be made?', ans: (x) => `${N} can make ${x} bracelets.` }),
+    (c, b) => ({ e: '🥞', text: `The café divides ${c} pancakes onto plates, with ${b} pancakes on each plate.`, q: 'How many plates of pancakes are there?', ans: (x) => `There are ${x} plates of pancakes.` }),
+    (c, b, N) => ({ e: '🏀', text: `${N} has ${c} basketball cards. ${N} gives the cards to some friends. Each friend gets ${b} cards.`, q: 'How many friends are there?', ans: (x) => `There are ${x} friends.` }),
+  ];
+  // kind: mul (a groups of b) | share (c shared into a groups: c ÷ a = b) | group (c in groups of b: c ÷ b = a).
+  function mdStory(level, kind) {
+    const a = level >= 3 ? rand(2, 8) : rand(2, 5);
+    let b = level >= 3 ? rand(2, 9) : rand(2, 6);
+    while (a * b > (level >= 3 ? 60 : 30)) b--;
+    const c = a * b, N = pick(CMP_KIDS), T = pick(MD_GROWNUPS);
+    if (kind === 'mul') return { ...pick(MD_MUL)(a, b, N, T), kind, mul: true, x: a, y: b, z: c, op: '×', groups: a, each: b };
+    if (kind === 'share') return { ...pick(MD_SHARE)(c, a, N, T), kind, mul: false, x: c, y: a, z: b, op: '÷', groups: a, each: b };
+    return { ...pick(MD_GROUP)(c, b, N, T), kind, mul: false, x: c, y: b, z: a, op: '÷', groups: a, each: b };
+  }
+  const mdStoryPic = (st) => (st.arr ? mdArray(st.groups, st.each, st.e) : mdGroups(st.groups, st.each, st.e));
+  function mdStoryWorked(st) {
+    const why = st.mul ? `There are ${st.x} equal groups of ${st.y}. To put equal groups together, <b>multiply</b>.`
+      : st.kind === 'share' ? `${st.x} are shared equally into ${st.y} groups. To find how many are in each group, <b>divide</b>.`
+        : `${st.x} are put into groups of ${st.y}. To find how many groups, <b>divide</b>.`;
+    const help = st.mul ? `Add the equal groups: ${mdSum(st.y, st.x)} = ${st.z}`
+      : `Subtract ${st.y} until you get 0: ${mdChain(st.x, st.y, st.z)} = 0. That is ${st.z} times.`;
+    return `<ol class="worked"><li>${why}</li><li><b>${st.x} ${st.op} ${st.y} = ${st.z}</b><br><small>${help}</small></li><li>${st.ans(`<b>${st.z}</b>`)}</li></ol>`;
+  }
+  const MD_OP_HINT = 'Multiply when you put equal groups together to find how many in all. Divide when you share a total equally, or put a total into equal groups.';
+
+  // ----- Level 1: learn it step by step, the book's way -----
+  function mdLessonGroups() {
+    const t = pick(MD_THINGS), n = rand(2, 5), k = rand(2, 6), tot = n * k, [box, boxes] = t.box;
+    const adds = mdJoin(mdBoxes('a', n), '+');
+    const steps = [
+      { text: `How many ${boxes} are there? ${bx('n')}<br>How many ${t.many} are in each ${box}? ${bx('k')}`,
+        blanks: [{ id: 'n', ans: n }, { id: 'k', ans: k }], voice: ['line/md-count'], speak: 'Count the groups. Then count how many are in each group.',
+        hint: `Count the circles first. Then count the ${t.many} in just one circle.`, reveal: `There are ${n} ${boxes}. Each ${box} has ${k} ${t.many}.` },
+      { text: `<b>Add the equal groups.</b><br>${adds} <span class="nw">= ${bx('at')}</span>`,
+        blanks: [...Array.from({ length: n }, (_, i) => ({ id: `a${i}`, ans: k })), { id: 'at', ans: tot }], voice: ['line/md-add'], speak: 'Add the equal groups.',
+        hint: `Write ${k} in a box for each ${box}. Then add them all up. You can count on by ${k}s.`, reveal: `${mdSum(k, n)} = ${tot}` },
+      { text: `${bx('g1')} groups of ${bx('g2')} = ${bx('g3')}<br>${bx('x1')} × ${bx('x2')} = ${bx('x3')}<small class="md-note">× is read as <b>times</b>. It means to multiply, or to put all the equal groups together.</small>`,
+        blanks: [{ id: 'g1', ans: n }, { id: 'g2', ans: k }, { id: 'g3', ans: tot }, { id: 'x1', ans: n }, { id: 'x2', ans: k }, { id: 'x3', ans: tot }], anyOrder: ['x1', 'x2'],
+        voice: ['line/md-times'], speak: 'Now write it as groups of, and as a multiplication sentence.',
+        hint: `First write how many groups, then how many in each group. The total is the same as your addition!`, reveal: `${n} groups of ${k} = ${tot}<br>${n} × ${k} = ${tot}` },
+      { text: `There are ${bx('in')} ${t.many} in all.`, blanks: [{ id: 'in', ans: tot }], voice: ['line/md-in-all'], speak: 'How many are there in all?',
+        hint: 'Use the answer from your multiplication sentence.', reveal: `There are ${tot} ${t.many} in all.` },
+    ];
+    return {
+      kind: 'steps', guided: true, steps, prompt: `How many ${t.many} are there in all?`,
+      board: () => mdGroups(n, k, t.e),
+      explain: `<ol class="worked"><li>There are ${n} equal groups. Each group has ${k} ${t.many}.</li><li>${mdSum(k, n)} = ${tot}</li><li>${n} groups of ${k} = ${tot}</li><li><b>${n} × ${k} = ${tot}</b>: ${words(n)} times ${words(k)} is equal to ${words(tot)}.</li></ol>`,
+    };
+  }
+
+  function mdLessonArray() {
+    const t = pick(MD_ARRAY), r = rand(2, 4);
+    let c; do { c = rand(3, 6); } while (c === r);
+    const tot = r * c;
+    const steps = [
+      { text: `There are ${bx('r')} rows.<br>Each row has ${bx('c')} ${t.many}.`, blanks: [{ id: 'r', ans: r }, { id: 'c', ans: c }],
+        voice: ['line/md-rows'], speak: 'Look at the rows. A row goes across. How many rows are there? How many are in each row?',
+        hint: `A row goes across ↔. Count the rows, then count the ${t.many} in just one row.`, reveal: `There are ${r} rows. Each row has ${c} ${t.many}.` },
+      { text: `${bx('a1')} × ${bx('a2')} = ${bx('a3')}`, blanks: [{ id: 'a1', ans: r }, { id: 'a2', ans: c }, { id: 'a3', ans: tot }], anyOrder: ['a1', 'a2'],
+        voice: ['line/md-mult-sentence'], speak: 'Write the multiplication sentence.',
+        hint: `${capFirst(words(r))} rows of ${c}. Add ${mdSum(c, r)} to find how many in all.`, reveal: `${r} × ${c} = ${tot}` },
+      { text: `There are ${bx('cc')} columns.<br>Each column has ${bx('cr')} ${t.many}.`, blanks: [{ id: 'cc', ans: c }, { id: 'cr', ans: r }],
+        voice: ['line/md-cols'], speak: 'Now look at the columns. A column goes up and down. How many columns are there? How many are in each column?',
+        hint: `A column goes up and down ↕. Count the columns, then count the ${t.many} in just one column.`, reveal: `There are ${c} columns. Each column has ${r} ${t.many}.` },
+      { text: `${bx('b1')} × ${bx('b2')} = ${bx('b3')}<br>There are ${bx('in')} ${t.many} in all.`,
+        blanks: [{ id: 'b1', ans: c }, { id: 'b2', ans: r }, { id: 'b3', ans: tot }, { id: 'in', ans: tot }], anyOrder: ['b1', 'b2'],
+        voice: ['line/md-mult-sentence'], speak: 'Write the multiplication sentence.',
+        hint: 'It is the same array, just counted a different way. Do you get the same total?', reveal: `${c} × ${r} = ${tot}. There are ${tot} ${t.many} in all.` },
+    ];
+    return {
+      kind: 'steps', guided: true, steps, prompt: `The ${t.many} ${t.where} are in rows and columns. This is an <b>array</b>.`,
+      board: (i) => mdArray(r, c, t.e, i <= 1 ? 'row' : 'col'),
+      explain: `<ol class="worked"><li>${r} rows, ${c} in each row: <b>${r} × ${c} = ${tot}</b></li><li>${c} columns, ${r} in each column: <b>${c} × ${r} = ${tot}</b></li><li>${r} × ${c} = ${c} × ${r}. The order you multiply does not change the answer!</li></ol>`,
+    };
+  }
+
+  function mdLessonZeroOne() {
+    const v = pick([0, 1]), n = rand(3, 6), t = pick([{ e: '🍎', many: 'apples' }, { e: '🫑', many: 'peppers' }, { e: '🧁', many: 'cupcakes' }, { e: '🍩', many: 'donuts' }]);
+    const adds = mdJoin(mdBoxes('a', n), '+');
+    const rule = v ? `Any number multiplied by 1 is the number itself: ${n} × 1 = ${n}.` : `Any number multiplied by 0 is 0: ${n} × 0 = 0.`;
+    const steps = [
+      { text: `<b>Add the equal groups.</b><br>${adds} <span class="nw">= ${bx('at')}</span>`, blanks: [...Array.from({ length: n }, (_, i) => ({ id: `a${i}`, ans: v })), { id: 'at', ans: n * v }],
+        voice: ['line/md-add'], speak: 'Add the equal groups.',
+        hint: v ? 'There is 1 on each plate. Write 1 in each box, then add.' : 'There is nothing on the plates! How many is nothing?', reveal: `${mdSum(v, n)} = ${n * v}` },
+      { text: `There are ${n} groups of ${v}.<br>${n} × ${bx('m')} = ${bx('p')}`, blanks: [{ id: 'm', ans: v }, { id: 'p', ans: n * v }],
+        voice: ['line/md-mult-sentence'], speak: 'Write the multiplication sentence.',
+        hint: `How many are on each plate? Your addition already found the total.`, reveal: `${n} × ${v} = ${n * v}` },
+      { text: `What do you notice? Any number multiplied by ${v} is…${choiceBtns(['0', 'the number itself'])}`, blanks: [], choice: v ? 1 : 0,
+        voice: ['line/md-notice'], speak: `What pattern do you notice? Any number multiplied by ${v} is what?`,
+        hint: `Look at your answer: ${n} × ${v} = ${n * v}. Is it 0, or the number you started with?`, reveal: rule },
+    ];
+    return {
+      kind: 'steps', guided: true, steps, prompt: `How many ${t.many} are there in all?`,
+      board: () => mdGroups(n, v, t.e),
+      explain: `<ol class="worked"><li>There are ${n} plates with ${v ? '1 on each plate' : 'nothing on the plates'}.</li><li>${mdSum(v, n)} = ${n * v}, so <b>${n} × ${v} = ${n * v}</b>.</li><li>${rule}</li></ol>`,
+    };
+  }
+
+  function mdLessonShare() {
+    const t0 = pick(MD_THINGS), g = rand(2, 4), e = rand(2, 5), tot = g * e, N = pick(CMP_KIDS), [box, boxes] = t0.box, t = { ...t0, tot };
+    const story = `${N} has ${tot} ${t.many}. ${N} wants to <b>divide</b> them into ${g} <b>equal groups</b>, with the same number in each ${box}.`;
+    const steps = [
+      { text: `<b>Share them equally.</b> Tap <b>Share</b> to put 1 ${t.one} in each ${box}. Keep going until none are left.`, blanks: [], deal: e,
+        voice: ['line/md-share'], speak: 'Share them equally. Tap share to put one in each group, until there are none left.' },
+      { text: `There are ${bx('e')} ${t.many} in each ${box}.`, blanks: [{ id: 'e', ans: e }], voice: ['line/md-each'], speak: 'How many are in each group?',
+        hint: `Count the ${t.many} in just one ${box}.`, reveal: `There are ${e} ${t.many} in each ${box}.` },
+      { text: `${bx('d1')} ÷ ${bx('d2')} = ${bx('d3')}<small class="md-note">÷ is read as <b>divided by</b>. ${tot} ÷ ${g} is “${words(tot)} divided by ${words(g)}”.</small>`,
+        blanks: [{ id: 'd1', ans: tot }, { id: 'd2', ans: g }, { id: 'd3', ans: e }], voice: ['line/md-div-sentence'], speak: 'Write the division sentence.',
+        hint: `Start with how many ${t.many} there are in all. Divide by the number of ${boxes}. The answer is how many are in each ${box}.`,
+        reveal: `${tot} ÷ ${g} = ${e}: ${words(tot)} divided by ${words(g)} is equal to ${words(e)}.` },
+      { text: `<b>Check!</b> Put the equal groups back together.<br>${g} × ${e} = ${bx('ck')}`, blanks: [{ id: 'ck', ans: tot }], voice: ['line/md-check'], speak: 'Check! Put the equal groups back together.',
+        hint: `${g} groups of ${e}: add ${mdSum(e, g)}. Do you get the number you started with?`, reveal: `${g} × ${e} = ${tot}. That is how many ${N} started with, so the answer is correct!` },
+    ];
+    return {
+      kind: 'steps', guided: true, steps, prompt: `How many ${t.many} go in each ${box}?`,
+      board: (i) => `${mdStoryHTML(story)}${mdShareBoard(t, g, e, i === 0 ? (R && R.dealt) || 0 : e, i === 0)}`,
+      explain: `<ol class="worked"><li>${tot} ${t.many} shared equally into ${g} ${boxes}.</li><li><b>${tot} ÷ ${g} = ${e}</b></li><li>There are ${e} ${t.many} in each ${box}.</li><li><b>Check!</b> ${g} × ${e} = ${tot} ✔</li></ol>`,
+    };
+  }
+
+  function mdLessonSubtract() {
+    const t = pick(MD_THINGS), s = rand(2, 5), q = rand(3, 4), tot = s * q, N = pick(CMP_KIDS);
+    const steps = Array.from({ length: q }, (_, i) => {
+      const left = tot - i * s;
+      return {
+        text: `Give ${s} ${t.many} to ${i ? 'the next' : 'the first'} friend.<br>${left} − ${s} = ${bx(`s${i}`)}`, blanks: [{ id: `s${i}`, ans: left - s }],
+        voice: [i ? 'line/md-sub-again' : 'line/md-sub-first'], speak: i ? 'Subtract another group. How many are left now?' : 'Subtract one group. How many are left?',
+        hint: `Take away one group of ${s} from ${left}. How many are left?`, reveal: `${left} − ${s} = ${left - s}. ${left - s ? `There are ${left - s} left.` : 'None are left!'}`,
+      };
+    });
+    steps.push({ text: `${mdChain(tot, s, q)} = 0<br>Groups of ${s} are subtracted ${bx('tm')} times.`, blanks: [{ id: 'tm', ans: q }],
+      voice: ['line/md-sub-times'], speak: 'You got to zero! How many times did you subtract the group?',
+      hint: `Count the groups that are crossed out, or count the ${s}s in the number sentence.`, reveal: `Groups of ${s} are subtracted ${q} times.` });
+    steps.push({ text: `So, ${tot} ÷ ${s} = ${bx('dv')}<br>${bx('an')} friends get ${t.many}.`, blanks: [{ id: 'dv', ans: q }, { id: 'an', ans: q }],
+      voice: ['line/md-sub-answer'], speak: 'The number of times is the answer. Write the division sentence.',
+      hint: 'The number of times you subtracted is the answer!', reveal: `${tot} ÷ ${s} = ${q}. ${q} friends get ${t.many}.` });
+    return {
+      kind: 'steps', guided: true, steps, prompt: 'Use repeated subtraction to divide.',
+      board: (i) => `${mdStoryHTML(`${N} has ${tot} ${t.many}. ${N} gives ${s} ${t.many} to each friend.`, `How many friends get ${t.many}?`)}${mdGroups(q, s, t.e, { crossed: Math.min(i, q), plain: true })}`,
+      explain: `<ol class="worked"><li>Subtract groups of ${s} until you have 0: ${mdChain(tot, s, q)} = 0</li><li>Count the number of times you subtract: ${q} times.</li><li>The number of times is the answer: <b>${tot} ÷ ${s} = ${q}</b></li><li>${q} friends get ${t.many}.</li></ol>`,
+    };
+  }
+
+  function mdStorySteps(st, guided) {
+    const sentence = { text: `<b>Write the number sentence.</b><br>${bx('a')} ${st.op} ${bx('b')} = ${bx('c')}`,
+      blanks: [{ id: 'a', ans: st.x }, { id: 'b', ans: st.y }, { id: 'c', ans: st.z }], anyOrder: st.mul ? ['a', 'b'] : null,
+      voice: ['line/md-solve'], speak: 'Write the number sentence. Then solve.',
+      hint: st.mul ? `How many groups? How many in each group? You can add ${st.y} again and again: ${st.x} times.`
+        : `Start with the total, ${st.x}. You can subtract ${st.y} again and again until you get 0. Count how many times!`,
+      reveal: `${st.x} ${st.op} ${st.y} = ${st.z}` };
+    return [
+      { text: `${guided ? '<b>Read carefully.</b> ' : ''}Is this a multiplication or a division problem?${choiceBtns(['× Multiply', '÷ Divide'])}`, blanks: [], choice: st.mul ? 0 : 1,
+        voice: ['line/md-which-op'], speak: `${st.text} ${st.q} Is this a multiplication problem, or a division problem?`,
+        hint: MD_OP_HINT, reveal: st.mul ? `There are ${st.x} equal groups of ${st.y}, and you need how many in all. <b>Multiply.</b>`
+          : st.kind === 'share' ? `${st.x} are shared equally into ${st.y} groups. <b>Divide.</b>` : `${st.x} are put into groups of ${st.y}. <b>Divide.</b>` },
+      sentence,
+      { text: st.ans(bx('an')), blanks: [{ id: 'an', ans: st.z }], voice: ['line/cmp-answer'], speak: 'Now finish the answer sentence.',
+        hint: 'Use the answer from your number sentence.', reveal: st.ans(st.z) },
+    ];
+  }
+  function mdLessonStory() {
+    const st = mdStory(1, pick(['mul', 'share', 'group']));
+    return {
+      kind: 'steps', guided: true, steps: mdStorySteps(st, true), prompt: 'Solve. Is it multiplication or division?',
+      board: () => `${mdStoryHTML(st.text, st.q)}${mdStoryPic(st)}`, explain: mdStoryWorked(st),
+    };
+  }
+
+  // ----- Levels 2 and 3: on your own, like the book's "Let's Practise" and the test -----
+  const mdMissing = (board, steps, explain, extra = {}) => ({ kind: 'steps', guided: false, prompt: 'What are the missing numbers?', steps, board: () => board, explain, ...extra });
+
+  function mdQGroupsPic(level) {
+    const t = pick(MD_THINGS), n = rand(2, level >= 3 ? 6 : 5), k = rand(2, level >= 3 ? 8 : 6), tot = n * k;
+    const form = pick(['given', 'fill', 'groups']);
+    let text, blanks, anyOrder = null;
+    if (form === 'given') {
+      text = `${mdSum(k, n)} = ${bx('s')}<br>${n} × ${k} = ${bx('m')}<br>There are ${bx('in')} ${t.many} in all.`;
+      blanks = [{ id: 's', ans: tot }, { id: 'm', ans: tot }, { id: 'in', ans: tot }];
+    } else if (form === 'fill') {
+      text = `${mdJoin(mdBoxes('a', n), '+')} <span class="nw">= ${bx('s')}</span><br>${n} × ${bx('k')} = ${bx('m')}<br>There are ${bx('in')} ${t.many} in all.`;
+      blanks = [...Array.from({ length: n }, (_, i) => ({ id: `a${i}`, ans: k })), { id: 's', ans: tot }, { id: 'k', ans: k }, { id: 'm', ans: tot }, { id: 'in', ans: tot }];
+    } else {
+      text = `${bx('g1')} groups of ${bx('g2')} = ${bx('g3')}<br>${bx('x1')} × ${bx('x2')} = ${bx('x3')}`;
+      blanks = [{ id: 'g1', ans: n }, { id: 'g2', ans: k }, { id: 'g3', ans: tot }, { id: 'x1', ans: n }, { id: 'x2', ans: k }, { id: 'x3', ans: tot }];
+      anyOrder = ['x1', 'x2'];
+    }
+    return mdMissing(`<p class="md-q">How many ${t.many} are there in all?</p>${mdGroups(n, k, t.e)}`,
+      [{ text, blanks, anyOrder, voice: ['line/md-missing'], speak: `How many ${t.many} are there in all? What are the missing numbers?` }],
+      `<ol class="worked"><li>${n} groups of ${k}: ${mdSum(k, n)} = ${tot}</li><li><b>${n} × ${k} = ${tot}</b></li><li>There are ${tot} ${t.many} in all.</li></ol>`);
+  }
+
+  function mdQArray(level) {
+    const t = pick(MD_ARRAY), r = rand(2, level >= 3 ? 5 : 4);
+    let c; do { c = rand(3, level >= 3 ? 8 : 6); } while (c === r);
+    const tot = r * c, cols = Math.random() < 0.4, [n, k, what] = cols ? [c, r, 'column'] : [r, c, 'row'];
+    return mdMissing(mdArray(r, c, t.e, level >= 3 ? null : cols ? 'col' : 'row'), [{
+      text: `There are ${bx('n')} ${what}s of ${t.many}.<br>Each ${what} has ${bx('k')} ${t.many}.<br>${bx('x1')} × ${bx('x2')} = ${bx('x3')}<br>There are ${bx('in')} ${t.many} in all.`,
+      blanks: [{ id: 'n', ans: n }, { id: 'k', ans: k }, { id: 'x1', ans: n }, { id: 'x2', ans: k }, { id: 'x3', ans: tot }, { id: 'in', ans: tot }], anyOrder: ['x1', 'x2'],
+      voice: [cols ? 'line/md-cols' : 'line/md-rows'], speak: `Tell a multiplication story. Count the ${what}s, and how many are in each ${what}.`,
+    }], `<ol class="worked"><li>There are ${n} ${what}s. Each ${what} has ${k} ${t.many}.</li><li><b>${n} × ${k} = ${tot}</b> (${mdSum(k, n)} = ${tot})</li><li>There are ${tot} ${t.many} in all.</li></ol>`,
+    { prompt: 'Tell a multiplication story. Write the multiplication sentence.' });
+  }
+
+  function mdQNamed(level) {
+    const a = rand(2, 5), b = rand(2, level >= 3 ? 9 : 6), tot = a * b, name = `${a} ${MD_PLURAL[b]}`;
+    const pic = level <= 2 ? mdGroups(a, b, pick(MD_THINGS).e) : '';
+    const step = Math.random() < 0.5
+      ? { text: `${name} = ${mdJoin(mdBoxes('n', a), '+')} <span class="nw">= ${bx('t')}</span>`, blanks: [...Array.from({ length: a }, (_, i) => ({ id: `n${i}`, ans: b })), { id: 't', ans: tot }] }
+      : { text: `${name} = ${bx('g')} groups of ${bx('k')} = ${bx('t')}`, blanks: [{ id: 'g', ans: a }, { id: 'k', ans: b }, { id: 't', ans: tot }] };
+    return mdMissing(pic, [{ ...step, voice: ['line/md-missing'], speak: `${a} ${MD_PLURAL[b]}. What are the missing numbers?` }],
+      `<b>${name}</b> means ${a} groups of ${b}: ${mdSum(b, a)} = <b>${tot}</b>. So ${a} × ${b} = ${tot}.`);
+  }
+
+  function mdQZeroOne(level) {
+    if (level <= 2 && Math.random() < 0.5) {
+      const v = pick([0, 1]), n = rand(3, 6), e = pick(['🍎', '🫑', '🧁', '🍩']);
+      return mdMissing(`<p class="md-q">How many are there in all?</p>${mdGroups(n, v, e)}`, [{
+        text: `${mdJoin(mdBoxes('a', n), '+')} <span class="nw">= ${bx('s')}</span><br>${n} × ${bx('m')} = ${bx('p')}`,
+        blanks: [...Array.from({ length: n }, (_, i) => ({ id: `a${i}`, ans: v })), { id: 's', ans: n * v }, { id: 'm', ans: v }, { id: 'p', ans: n * v }],
+        voice: ['line/md-missing'], speak: 'How many are there in all? What are the missing numbers?',
+      }], `${mdSum(v, n)} = ${n * v}, so <b>${n} × ${v} = ${n * v}</b>. ${v ? 'Any number multiplied by 1 is the number itself.' : 'Any number multiplied by 0 is 0.'}`);
+    }
+    const a = rand(2, 12), b = rand(2, 12);
+    return mdMissing('', [{
+      text: `${a} × 1 = ${bx('p')}<br>${b} × 0 = ${bx('q')}`, blanks: [{ id: 'p', ans: a }, { id: 'q', ans: 0 }],
+      voice: ['line/md-missing'], speak: `${a} times 1, and ${b} times 0. What are the missing numbers?`,
+    }], `<ol class="worked"><li>Any number multiplied by 1 is the number itself: <b>${a} × 1 = ${a}</b></li><li>Any number multiplied by 0 is 0: <b>${b} × 0 = 0</b></li></ol>`);
+  }
+
+  // Divide with a picture: share equally (how many in each?) or make groups (how many groups?).
+  function mdQDivPic(level, kind) {
+    const t = pick(MD_THINGS), g = rand(2, level >= 3 ? 7 : 5), e = rand(2, level >= 3 ? 8 : 6), tot = g * e, [box, boxes] = t.box;
+    const share = kind === 'share';
+    const lead = share ? `Divide ${tot} ${t.many} equally into ${g} ${boxes}.` : `Divide ${tot} ${t.many} into ${boxes}, with ${e} ${t.many} in each ${box}.`;
+    const [d, q] = share ? [g, e] : [e, g];
+    return mdMissing(`${mdStoryHTML(lead)}${mdGroups(g, e, t.e)}`, [{
+      text: `${tot} ÷ ${bx('d')} = ${bx('q')}<br>${share ? `There are ${bx('an')} ${t.many} in each ${box}.` : `There are ${bx('an')} ${boxes}.`}`,
+      blanks: [{ id: 'd', ans: d }, { id: 'q', ans: q }, { id: 'an', ans: q }], voice: ['line/md-missing'], speak: `${lead.replace(/<[^>]+>/g, '')} What are the missing numbers?`,
+    }], `<ol class="worked"><li>${share ? `Share ${tot} equally into ${g} groups. How many in each group?` : `Put ${tot} into groups of ${e}. How many groups?`}</li><li><b>${tot} ÷ ${d} = ${q}</b></li><li>${share ? `There are ${e} ${t.many} in each ${box}.` : `There are ${g} ${boxes}.`}</li></ol>`);
+  }
+
+  function mdQRepSub(level) {
+    const s = rand(2, level >= 3 ? 6 : 5), q = rand(3, level >= 3 ? 7 : 5), tot = s * q;
+    return mdMissing(`<div class="md-sentence">${tot} ÷ ${s} = ?</div>`, [{
+      text: `${mdJoin([tot, ...mdBoxes('c', q)], '−')} <span class="nw">= 0</span><br>Subtract groups of ${ONES[s]} ${bx('tm')} times.<br>So, ${tot} ÷ ${s} = ${bx('dv')}`,
+      blanks: [...Array.from({ length: q }, (_, i) => ({ id: `c${i}`, ans: s })), { id: 'tm', ans: q }, { id: 'dv', ans: q }],
+      voice: ['line/md-missing-sub'], speak: `${tot} divided by ${s}. What are the missing numbers? Use repeated subtraction to find out.`,
+    }], `<ol class="worked"><li>Subtract groups of ${s} until you have 0: ${mdChain(tot, s, q)} = 0</li><li>Groups of ${ONES[s]} are subtracted ${q} times.</li><li><b>${tot} ÷ ${s} = ${q}</b></li></ol>`,
+    { prompt: 'What are the missing numbers? Use repeated subtraction to find out.' });
+  }
+
+  function mdQArrayDiv(level) {
+    const t = pick(MD_ARRAY), r = rand(2, level >= 3 ? 5 : 4);
+    let c; do { c = rand(3, level >= 3 ? 8 : 6); } while (c === r);
+    const tot = r * c;
+    if (Math.random() < 0.4) {
+      const lead = `Arrange ${tot} ${t.many} in rows, with ${c} ${t.many} in each row.`;
+      return mdMissing(`${mdStoryHTML(lead)}${mdArray(r, c, t.e, level >= 3 ? null : 'row')}`, [{
+        text: `${tot} ÷ ${bx('d')} = ${bx('q')}<br>There are ${bx('an')} rows of ${t.many}.`, blanks: [{ id: 'd', ans: c }, { id: 'q', ans: r }, { id: 'an', ans: r }],
+        voice: ['line/md-missing'], speak: `${lead} What are the missing numbers?`,
+      }], `${tot} in rows of ${c}: <b>${tot} ÷ ${c} = ${r}</b>. There are ${r} rows of ${t.many}.`);
+    }
+    return {
+      kind: 'steps', guided: false, prompt: 'What are the missing numbers?',
+      steps: [
+        { text: `There are ${bx('c')} ${t.many} in each row.<br>There are ${bx('r')} rows.<br>${tot} ÷ ${c} = ${bx('q')}`, blanks: [{ id: 'c', ans: c }, { id: 'r', ans: r }, { id: 'q', ans: r }],
+          voice: ['line/md-rows'], speak: `There are ${tot} ${t.many}. Look at the rows. What are the missing numbers?` },
+        { text: `There are ${bx('cr')} ${t.many} in each column.<br>There are ${bx('cc')} columns.<br>${tot} ÷ ${bx('d2')} = ${bx('q2')}`,
+          blanks: [{ id: 'cr', ans: r }, { id: 'cc', ans: c }, { id: 'd2', ans: r }, { id: 'q2', ans: c }],
+          voice: ['line/md-cols'], speak: 'Now look at the columns. What are the missing numbers?' },
+      ],
+      board: (i) => `${mdStoryHTML(`There are ${tot} ${t.many}.`)}${mdArray(r, c, t.e, i ? 'col' : 'row')}`,
+      explain: `<ol class="worked"><li>${r} rows with ${c} in each row: <b>${tot} ÷ ${c} = ${r}</b></li><li>${c} columns with ${r} in each column: <b>${tot} ÷ ${r} = ${c}</b></li></ol>`,
+    };
+  }
+
+  // "Which set does not belong?" Three ways to write the same equal groups, and one that is different.
+  function mdQNotBelong(level) {
+    const a = rand(2, level >= 3 ? 5 : 4);
+    let b; do { b = rand(2, level >= 3 ? 9 : 8); } while (b === a);
+    const tot = a * b;
+    const same = shuffle([[String(tot), tot], [mdSum(b, a), tot], [`${a} groups of ${b}`, tot], [`${a} ${MD_PLURAL[b]}`, tot], [`${a} × ${b}`, tot]]).slice(0, 3);
+    const odds = [[`${b} + ${a}`, a + b], [`${a}${b}`, 10 * a + b], [`${a} groups of ${b + 1}`, a * (b + 1)], [`${a + 1} × ${b}`, (a + 1) * b]];
+    if (a <= 3) odds.push([Array(a).fill(`${a} + ${b}`).join(' + '), a * (a + b)]);
+    const odd = pick(odds);
+    const all = shuffle([...same, odd]);
+    return {
+      kind: 'mc', layout: 'md-sets', prompt: 'Which set does not belong?', voice: ['line/md-not-belong'], speak: 'Which set does not belong?',
+      choices: all.map(([label]) => ({ value: label, label })), answer: odd[0],
+      hint: `Three of these are the same equal groups: ${a} groups of ${b}. Find the value of each one.`,
+      explain: `<ul class="worked">${all.map(([label, v]) => `<li>${label} ${label === String(v) ? '' : `= ${v}`}${label === odd[0] ? ' ← different!' : ''}</li>`).join('')}</ul>So <b>${odd[0]}</b> does not belong.`,
+    };
+  }
+
+  // "Which of these sentences are correct?" (the book's Math Journal), one sentence at a time.
+  function mdQTrueFalse(level) {
+    const a = rand(2, level >= 3 ? 7 : 6);
+    let b; do { b = rand(2, level >= 3 ? 8 : 6); } while (b === a);
+    const tot = a * b, e = pick(MD_THINGS).e;
+    const forms = [
+      () => ({ s: `${a} × ${b} = ${mdSum(b, a)}`, ok: true, why: `${a} × ${b} means ${a} groups of ${b}, so ${b} is added ${a} times.` }),
+      () => ({ s: `${a} × ${b} = ${mdSum(b, b)}`, ok: false, why: `${a} × ${b} means ${a} groups of ${b}, so ${b} is added <b>${a}</b> times, not ${b} times: ${mdSum(b, a)} = ${tot}.` }),
+      () => ({ s: `${a} × ${b} has the same answer as ${a}${b}`, ok: false, why: `${a} × ${b} = ${tot}, not ${a}${b}. Multiplying does not put the digits side by side!` }),
+      () => ({ s: `${a} × ${b} = ${b} × ${a}`, ok: true, why: `Both are ${tot}. The order you multiply does not change the answer.` }),
+      () => ({ s: `${a} × ${b} = ${a} + ${b}`, ok: false, why: `${a} + ${b} = ${a + b}, but ${a} × ${b} = ${mdSum(b, a)} = ${tot}.` }),
+      () => ({ s: `${a} × 1 = ${a}`, ok: true, why: 'Any number multiplied by 1 is the number itself.' }),
+      () => ({ s: `${a} × 0 = ${a}`, ok: false, why: `Any number multiplied by 0 is 0. ${a} × 0 = 0.` }),
+      () => ({ s: `${tot} ÷ ${b} = ${a}`, ok: true, why: `${mdChain(tot, b, a)} = 0. Groups of ${b} are subtracted ${a} times, so ${tot} ÷ ${b} = ${a}.` }),
+      () => { const w = a + pick([1, -1]); return { s: `${tot} ÷ ${b} = ${w}`, ok: false, why: `${mdChain(tot, b, a)} = 0. Groups of ${b} are subtracted <b>${a}</b> times, so ${tot} ÷ ${b} = ${a}.` }; },
+      () => { const c = Math.random() < 0.5 ? b : b > 2 ? b - 1 : b + 1; return { pic: mdGroups(a, c, e), s: `The picture shows ${a} × ${b}.`, ok: c === b, why: `The picture shows ${a} groups of ${c}. That is ${a} × ${c}${c === b ? '' : `, not ${a} × ${b}`}.` }; },
+    ];
+    const f = pick(forms)();
+    return {
+      kind: 'steps', guided: false, prompt: 'Is this sentence correct?',
+      steps: [{ text: `Is it correct?${choiceBtns(['✔ Correct', '✖ Not correct'])}`, blanks: [], choice: f.ok ? 0 : 1,
+        voice: ['line/md-correct'], speak: `${f.s.replace(/×/g, 'times').replace(/÷/g, 'divided by')} Is this sentence correct?` }],
+      board: () => `<div class="md-sentence">${f.s}</div>${f.pic || ''}`,
+      explain: `${f.ok ? '✔ Correct!' : '✖ Not correct.'} ${f.why}`,
+    };
+  }
+
+  function mdQStory(level) {
+    const st = mdStory(level, pick(['mul', 'mul', 'share', 'group']));
+    const pic = level <= 2 || Math.random() < 0.5;
+    return {
+      kind: 'steps', guided: false, prompt: 'Write a multiplication or division sentence. Then solve.',
+      steps: mdStorySteps(st, false), board: () => `${mdStoryHTML(st.text, st.q)}${pic ? mdStoryPic(st) : ''}`, explain: mdStoryWorked(st),
+    };
+  }
+
+  // Each level works through its kinds of questions before repeating them.
+  const MD_KINDS = {
+    1: ['groups', 'share', 'array', 'subtract', 'story', 'zeroOne'],
+    2: ['groupsPic', 'array', 'named', 'zeroOne', 'share', 'group', 'repSub', 'arrayDiv', 'notBelong', 'trueFalse', 'story'],
+    3: ['story', 'story', 'story', 'story', 'repSub', 'trueFalse', 'trueFalse', 'notBelong', 'array', 'arrayDiv', 'groupsPic', 'named', 'share', 'group'],
+  };
+  const mdBags = {};
+  function muldivQuestion(level) {
+    const lv = Math.min(3, Math.max(1, level));
+    if (!mdBags[lv] || !mdBags[lv].length) mdBags[lv] = lv === 1 ? [...MD_KINDS[1]] : shuffle(MD_KINDS[lv]);
+    const kind = mdBags[lv].shift();
+    if (lv === 1) return { groups: mdLessonGroups, share: mdLessonShare, array: mdLessonArray, subtract: mdLessonSubtract, story: mdLessonStory, zeroOne: mdLessonZeroOne }[kind]();
+    return {
+      groupsPic: mdQGroupsPic, array: mdQArray, named: mdQNamed, zeroOne: mdQZeroOne, share: (l) => mdQDivPic(l, 'share'), group: (l) => mdQDivPic(l, 'group'),
+      repSub: mdQRepSub, arrayDiv: mdQArrayDiv, notBelong: mdQNotBelong, trueFalse: mdQTrueFalse, story: mdQStory,
+    }[kind](lv);
+  }
+
   // ----- Shared "steps" player -----
   function stepsBody(q) {
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0'].map((k) =>
@@ -2543,7 +3012,7 @@
 
   function wireSteps() {
     const q = R.q;
-    Object.assign(R, { stepIdx: 0, stepTries: 0, miss: false, vals: {}, active: null });
+    Object.assign(R, { stepIdx: 0, stepTries: 0, miss: false, vals: {}, active: null, dealt: 0 });
     const step = () => q.steps[R.stepIdx];
     const allBlanks = () => q.steps.slice(0, R.stepIdx + 1).flatMap((s) => s.blanks);
     const lenOf = (id) => { const b = allBlanks().find((x) => x.id === id); return b && b.ans != null ? String(b.ans).length : (b && b.len) || 1; };
@@ -2558,13 +3027,13 @@
         el.classList.toggle('done', !cur.has(id));
         el.onclick = () => { if (!el.disabled) { R.active = id; sfx.tap(); paint(); } };
       });
-      const s = step(), idle = !!(s && (s.tap || s.choice != null));
+      const s = step(), idle = !!(s && (s.tap || s.deal || s.choice != null));
       screen.querySelector('.keypad').classList.toggle('idle', idle || R.locked);
     };
     const render = () => {
       $('#board').innerHTML = q.board(R.stepIdx);
       const shown = q.guided ? q.steps.slice(0, R.stepIdx + 1) : [step()];
-      $('#stepList').innerHTML = shown.map((s, i) => `<div class="step ${i < R.stepIdx ? 'step-done' : 'step-now'}">${q.guided ? `<span class="step-num">${i < R.stepIdx ? '✔' : i + 1}</span>` : ''}<div>${s.text}</div></div>`).join('');
+      $('#stepList').innerHTML = shown.map((s, i) => `<div class="step ${q.guided && i < R.stepIdx ? 'step-done' : 'step-now'}">${q.guided ? `<span class="step-num">${i < R.stepIdx ? '✔' : i + 1}</span>` : ''}<div>${s.text}</div></div>`).join('');
       const first = step() && step().blanks.find((b) => !R.vals[b.id]);
       R.active = first ? first.id : null;
       // Finished yes/no steps keep showing the right answer.
@@ -2585,9 +3054,24 @@
           if (btn.dataset.p === step().tap) { btn.classList.add('break'); sfx.coin(); toast('✔ Traded!'); R.locked = true; setTimeout(() => { R.locked = false; nextStep(); }, 450); } else { sfx.tap(); missed([]); }
         };
       });
+      wireDeal();
       paint();
       const now = screen.querySelector('.step-now');
       if (now && q.guided) now.scrollIntoView({ block: 'nearest' });
+    };
+    // Sharing: each tap of Share puts one more in every group.
+    const wireDeal = () => {
+      const btn = $('#board .deal-btn');
+      if (!btn) return;
+      btn.onclick = () => {
+        const s = step();
+        if (R.locked || !s || !s.deal) return;
+        R.dealt++; sfx.coin();
+        $('#board').innerHTML = q.board(R.stepIdx);
+        if (R.dealt < s.deal) { wireDeal(); return; }
+        R.locked = true; paint(); toast('✔ All shared!');
+        setTimeout(() => { R.locked = false; nextStep(); }, 800);
+      };
     };
     const type = (k) => {
       if (R.locked || !R.active) return;
@@ -2619,6 +3103,7 @@
     const check = () => {
       if (R.locked) return;
       if (step().tap) return toast('Tap a bill on the chart to regroup it!');
+      if (step().deal) return toast('Tap Share to share them out!');
       if (step().choice != null) return toast('Tap an answer first!');
       const graded = step().blanks.filter((b) => b.ans != null);
       if (graded.some((b) => !R.vals[b.id] && !b.zeroOk)) return toast('Fill in every box first!');

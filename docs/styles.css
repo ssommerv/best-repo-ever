@@ -812,3 +812,38 @@ mark { background: #ffd1e8; color: var(--pink-deep); border-radius: 6px; padding
   .bar-model .bm-num { font-size: 28px; }
   .cmp-story { font-size: 18px; }
 }
+
+/* Party Pack Shop (Chapter 5: multiplication and division) */
+.store.featured.focus { box-shadow: 0 0 0 4px var(--accent), var(--shadow); }
+.grps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 12px; max-width: 620px; }
+.grp {
+  position: relative; display: inline-grid; grid-template-columns: repeat(var(--cols), 32px); grid-auto-rows: 32px;
+  place-items: center; justify-content: center; align-content: center; min-width: 64px; min-height: 56px;
+  padding: 8px 12px; border: 3px solid #fdba74; background: #fff7ed; border-radius: 30px; font-size: 25px; line-height: 1;
+}
+.grp.plain { border-color: transparent; background: transparent; }
+.grp.gone { border-color: #2563eb; background: #eff6ff; }
+.grp.gone span { opacity: 0.35; }
+.grp.gone::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #dc2626; font-size: 46px; font-weight: 900; }
+.md-pile { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 4px; max-width: 440px; min-height: 52px; padding: 8px 12px; border: 3px dashed #e5d9b6; border-radius: 16px; background: #fffef8; font-size: 25px; }
+.md-pile.done { color: var(--green); font-weight: 800; font-size: 20px; }
+.deal-btn { font-size: 22px; }
+.arr { display: inline-flex; gap: 2px; padding: 8px; background: #fff; border-radius: 16px; max-width: 100%; }
+.arr.rows { flex-direction: column; }
+.arr-line { display: flex; gap: 2px; padding: 2px 6px; border: 3px solid transparent; border-radius: 999px; }
+.arr.cols .arr-line { flex-direction: column; padding: 6px 2px; }
+.arr-line span { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; }
+.arr-line.hl { border-color: #fb923c; background: #fff7ed; }
+.md-q { margin: 0; font-size: 20px; font-weight: 800; }
+.md-sentence { font-size: 30px; font-weight: 900; padding: 10px 20px; background: #fffef8; border: 2px dashed #e5d9b6; border-radius: 14px; }
+.nw { white-space: nowrap; }
+.md-note { display: block; font-size: 16px; color: var(--ink-soft); line-height: 1.4; margin-top: 6px; }
+.choices.md-sets { grid-template-columns: 1fr 1fr; }
+.choices.md-sets .choice { font-size: 26px; min-height: 84px; }
+@media (max-width: 600px) {
+  .grp { grid-template-columns: repeat(var(--cols), 26px); grid-auto-rows: 26px; font-size: 21px; padding: 6px 10px; }
+  .arr-line span { width: 28px; height: 28px; font-size: 21px; }
+  .md-sentence { font-size: 26px; }
+  .choices.md-sets { grid-template-columns: 1fr; }
+  .choices.md-sets .choice { font-size: 22px; min-height: 64px; }
+}
